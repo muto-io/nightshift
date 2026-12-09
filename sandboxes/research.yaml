@@ -1,0 +1,8 @@
+# Adds web access. WebSearch/WebFetch let a prompt-injected agent send data out,
+# so use this only for jobs whose workspace holds nothing private.
+provider: rootless-sandbox
+network: restricted
+allow_hosts: [api.anthropic.com]
+memory: 2g
+cpus: 1
+allow_tools: [Read, Write, Edit, Glob, Grep, Skill, Agent, WebSearch, WebFetch]

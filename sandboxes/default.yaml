@@ -1,0 +1,9 @@
+# Sandbox profile: what a job may touch. Jobs pick a profile by name and cannot widen it.
+provider: rootless-sandbox     # ZPascal/claude-code-rootless-sandbox image; or: builtin, external
+engine: auto                   # podman if installed, else docker
+network: restricted            # only allow_hosts, through the egress proxy
+allow_hosts: [api.anthropic.com]
+memory: 4g
+cpus: 2
+pids: 512
+allow_tools: [Read, Write, Edit, Bash, Glob, Grep, Skill, Agent]

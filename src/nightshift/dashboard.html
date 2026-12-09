@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>nightshift · Status</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--text:#1c2430;--muted:#667085;--line:#e4e7ec;--run:#1d6fd8;--ok:#17803d;--bad:#c4302b;--warn:#a15c00}
+@media (prefers-color-scheme:dark){:root{--bg:#10141a;--card:#181e27;--text:#e6eaf0;--muted:#98a2b3;--line:#2a323d;--run:#6aaaff;--ok:#4ccb77;--bad:#ff7a75;--warn:#e5a548}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:20px}
+h1{font-size:20px;margin:0}h2{font-size:15px;margin:0}
+.muted{color:var(--muted)}
+header{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:16px 0}
+.tile,.run{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px}
+.tile b{display:block;font-size:24px}
+.run{margin-bottom:14px}
+.job{border-top:1px solid var(--line);margin-top:10px;padding-top:10px}
+.row{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.agent{display:grid;grid-template-columns:110px 180px 1fr 70px;gap:8px;padding:3px 0 3px 16px}
+.agent.sub{padding-left:36px}
+.activity{font-family:ui-monospace,monospace;font-size:12px;overflow-wrap:anywhere}
+.badge{display:inline-block;border:1px solid currentColor;border-radius:99px;padding:0 8px;font-size:12px;white-space:nowrap;justify-self:start;align-self:start}
+.running{color:var(--run)}.succeeded,.finished{color:var(--ok)}.failed{color:var(--bad)}
+.skipped,.interrupted,.waiting{color:var(--warn)}.pending,.idle{color:var(--muted)}
+.badge.running::before{content:"● ";animation:p 1.2s infinite}
+@keyframes p{50%{opacity:.2}}
+.error{color:var(--bad);font-size:12px;overflow-wrap:anywhere}
+@media (max-width:640px){.agent{grid-template-columns:110px 1fr}.activity{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>nightshift</h1><span id="stamp" class="muted">lädt …</span></header>
+<div id="tiles" class="tiles"></div>
+<div id="queue"></div>
+<div id="runs"></div>
+</main>
+<script>
+"use strict";
+const LABEL={running:"arbeitet",succeeded:"fertig",failed:"Fehler",pending:"wartet",idle:"inaktiv",
+  skipped:"übersprungen",interrupted:"abgebrochen",finished:"beendet",waiting:"geplant"};
+// All text from jobs and agents is untrusted: only ever set it as textContent.
+function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n}
+function badge(s){return el("span","badge "+s,LABEL[s]||s)}
+function duration(a,now){if(!a.started)return "";const s=Math.max(0,Math.round((a.ended||now)-a.started));
+  return s<60?s+" s":Math.floor(s/60)+" min"}
+function render(data){
+  const jobs=data.runs.flatMap(r=>r.jobs), agents=jobs.flatMap(j=>j.agents);
+  const count=(list,s)=>list.filter(x=>x.status===s).length;
+  const tiles=[["Agenten aktiv",count(agents.filter(a=>a.name!=="verify"),"running")],
+    ["Jobs laufen",count(jobs,"running")],["Jobs fertig",count(jobs,"succeeded")],
+    ["Jobs mit Fehler",count(jobs,"failed")],["In der Queue",data.queue.length]];
+  document.getElementById("tiles").replaceChildren(...tiles.map(([label,n])=>{
+    const t=el("div","tile");t.append(el("b","",n),el("span","muted",label));return t}));
+  const q=document.getElementById("queue");q.replaceChildren();
+  if(data.queue.length){const box=el("section","run");box.append(el("h2","","Queue für die nächste Nacht"));
+    for(const item of data.queue)box.append(el("div","muted",item.name+": "+item.jobs.join(", ")));q.append(box)}
+  const out=document.getElementById("runs");out.replaceChildren();
+  if(!data.runs.length)out.append(el("p","muted","Noch keine Läufe."));
+  for(const run of data.runs){
+    const box=el("section","run"),head=el("div","row");
+    head.append(el("h2","",run.name),badge(run.status),el("span","muted",run.id));box.append(head);
+    for(const job of run.jobs){
+      const wrap=el("div","job"),row=el("div","row");
+      let meta=job.mode+" · $"+Number(job.cost_usd).toFixed(2);
+      if(job.attempts>1)meta+=" · Versuch "+job.attempts;
+      if(job.depends_on.length)meta+=" · nach "+job.depends_on.join(", ");
+      row.append(el("strong","",job.id),badge(job.status),el("span","muted",meta));wrap.append(row);
+      if(job.error)wrap.append(el("div","error",job.error));
+      for(const a of job.agents){
+        const line=el("div","agent"+(a.level?" sub":""));
+        const who=el("span","",a.name);who.title=a.role||"";
+        if(a.model)who.append(el("div","muted",a.model+(a.advisor?" + Rat von "+a.advisor:"")));
+        line.append(badge(a.status),who,el("span","activity muted",a.activity||a.role||""),el("span","muted",duration(a,data.now)));
+        wrap.append(line)}
+      box.append(wrap)}
+    out.append(box)}
+}
+async function tick(){
+  const stamp=document.getElementById("stamp");
+  try{const r=await fetch("/api/status",{cache:"no-store"});if(!r.ok)throw new Error(r.status);
+    render(await r.json());stamp.textContent="Stand "+new Date().toLocaleTimeString("de-DE")}
+  catch(e){stamp.textContent="Keine Verbindung zum Dashboard-Server"}
+  setTimeout(tick,2000);
+}
+tick();
+</script>
+</body>
+</html>

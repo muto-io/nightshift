@@ -1,0 +1,10 @@
+# Smallest possible job. Use it for your first real run.
+version: 1
+name: hello
+run: {max_total_usd: 1}
+jobs:
+  - id: hello
+    budget_usd: 0.5
+    max_turns: 10
+    prompt: Create hello.txt containing one friendly sentence.
+    verify: test -s hello.txt

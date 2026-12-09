@@ -1,0 +1,19 @@
+# Used by demo/run_demo.sh. No model is called and nothing costs money.
+version: 1
+name: dashboard-demo
+run: {max_parallel: 2, max_total_usd: 10}
+defaults: {budget_usd: 1, model: auto}
+jobs:
+  - id: review
+    prompt: Review the code.
+    verify: test -s REVIEW.md
+  - id: tests
+    mode: team
+    agents:
+      tester: {description: Writes tests, prompt: You write tests.}
+      critic: {description: Checks tests, prompt: You check tests.}
+    prompt: Add tests.
+  - id: improve
+    mode: auto
+    depends_on: [review]
+    prompt: Fix the defects.

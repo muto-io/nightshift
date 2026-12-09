@@ -1,0 +1,7 @@
+# Default plus package downloads from PyPI.
+provider: rootless-sandbox
+network: restricted
+allow_hosts: [api.anthropic.com, pypi.org, files.pythonhosted.org]
+memory: 6g
+cpus: 4
+allow_tools: [Read, Write, Edit, Bash, Glob, Grep, Skill, Agent]

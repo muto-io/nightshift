@@ -1,0 +1,66 @@
+# Shows all three modes, dependencies and default skills.
+version: 1
+name: nightly-example
+
+run:
+  max_parallel: 2
+  max_total_usd: 20
+  deadline: "06:30"          # nothing starts or keeps running after this
+  retry_wait_minutes: 20     # pause after rate or usage limits
+
+skill_sets:
+  base: [handoff-notes]
+  quality: [code-review, test-writer]
+
+# Which model each rating gets when a job says 'model: auto'.
+model_policy: {router: haiku, simple: haiku, standard: sonnet, hard: opus}
+
+defaults:                    # apply to every job unless it says otherwise
+  sandbox: default
+  model: auto                # a cheap router picks per job; or name a model
+  skill_set: base
+  timeout_minutes: 45
+  budget_usd: 4
+  max_turns: 60
+  retries: 1
+
+jobs:
+  - id: review                # one agent
+    mode: single
+    priority: 10
+    skills: [code-review]
+    source: {path: ./example-project}
+    prompt: Review the code in this project. Do not change source files.
+    verify: test -s REVIEW.md
+
+  - id: tests                 # you define the team; Claude delegates to it
+    mode: team
+    depends_on: [review]
+    skill_set: quality
+    source: {path: ./example-project}
+    agents:
+      tester:
+        description: Writes and runs tests.
+        prompt: You write focused tests and run them.
+        tools: [Read, Write, Edit, Bash, Glob, Grep, Skill]
+        skills: [test-writer]
+      critic:
+        description: Reviews tests for gaps. Use after the tester.
+        prompt: You look for missing cases and weak assertions.
+        tools: [Read, Glob, Grep, Skill]
+        skills: [code-review]
+    prompt: |
+      Add tests for this project. The review from the earlier job is in /inputs/review/REVIEW.md.
+      Delegate writing to the tester, then have the critic check the result.
+    verify: python3 -m pytest -q -p no:cacheprovider
+
+  - id: improve               # a planner decides which agents are needed
+    mode: auto
+    max_agents: 3
+    depends_on: [review, tests]
+    budget_usd: 8
+    advisor: opus             # the working model may ask a stronger one for advice
+    skill_set: quality
+    source: {from: tests}     # continue with the files the tests job produced
+    prompt: |
+      Fix the defects described in /inputs/review/REVIEW.md and prove each fix with a test.

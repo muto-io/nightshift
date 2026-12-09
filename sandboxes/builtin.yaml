@@ -1,0 +1,5 @@
+# Alternative: nightshift's own slim Node image (sandbox/Dockerfile).
+provider: builtin
+network: restricted
+allow_hosts: [api.anthropic.com]
+allow_tools: [Read, Write, Edit, Bash, Glob, Grep, Skill, Agent]

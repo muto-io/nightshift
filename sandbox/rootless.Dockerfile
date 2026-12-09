@@ -1,6 +1,6 @@
-# BASE is built from the vendored .claude-sandbox/Dockerfile.extended (see build.sh).
-ARG BASE=claude-code-sandbox:extended
-FROM ${BASE}
+# Base: the extended image published by ZPascal/claude-code-rootless-sandbox.
+# Pinned by tag and digest; Dependabot proposes updates.
+FROM ghcr.io/zpascal/claude-code-sandbox:1.1.3-extended@sha256:43110f77ee69f86b99f13e97fd4e36415684e7a411ddf45e30b67c01ee23aa5f
 USER root
 ARG CLAUDE_CODE_VERSION=latest
 RUN npm install -g @anthropic-ai/claude-code@${CLAUDE_CODE_VERSION} && npm cache clean --force \

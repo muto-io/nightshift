@@ -1,0 +1,30 @@
+# Weekly dependency updates. Minor and patch updates are grouped per ecosystem;
+# major updates get their own PR.
+# The docker entry also updates the pinned claude-code-sandbox base image in
+# sandbox/rootless.Dockerfile. Not covered: the Claude Code version in
+# sandbox/*Dockerfile (a build ARG).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: {interval: weekly}
+    commit-message: {prefix: "ci(deps)"}
+    groups:
+      actions:
+        update-types: [minor, patch]
+
+  - package-ecosystem: uv
+    directory: /
+    schedule: {interval: weekly}
+    commit-message: {prefix: "build(deps)"}
+    groups:
+      python:
+        update-types: [minor, patch]
+
+  - package-ecosystem: docker
+    directory: /sandbox
+    schedule: {interval: weekly}
+    commit-message: {prefix: "build(deps)"}
+    groups:
+      docker:
+        update-types: [minor, patch]

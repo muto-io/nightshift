@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "Run Claude Code agent jobs overnight in sandboxed containers"
 requires-python = ">=3.10"
 license = "Apache-2.0"
-license-files = ["LICENSE", "third_party/claude-code-rootless-sandbox/LICENSE"]
+license-files = ["LICENSE"]
 dependencies = ["PyYAML>=6"]
 
 [project.scripts]

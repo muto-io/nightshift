@@ -1,4 +1,4 @@
-FROM node:22-bookworm-slim
+FROM node:25-bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends \
       bash ca-certificates git jq python3 python3-pytest python3-yaml ripgrep \
     && rm -rf /var/lib/apt/lists/*

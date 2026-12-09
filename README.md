@@ -80,8 +80,8 @@ Setup, every setting and the security notes are in [docs/usage.md](docs/usage.md
 
 The default sandbox image comes from
 [ZPascal/claude-code-rootless-sandbox](https://github.com/ZPascal/claude-code-rootless-sandbox),
-which is Apache 2.0. An unmodified copy of its launcher is included. See
-`third_party/claude-code-rootless-sandbox/UPSTREAM.md` for the version and how nightshift uses it.
+which is Apache 2.0. `sandbox/build.sh` adds Claude Code on top of its published image
+(`ghcr.io/zpascal/claude-code-sandbox`, pinned in `sandbox/rootless.Dockerfile`).
 
 Nightshift is an independent project and is neither produced by Anthropic nor affiliated with Anthropic in any way.
 

@@ -24,7 +24,7 @@ from .workspace import WorkspaceError
 
 def home(args) -> Path:
     return Path(args.root or os.environ.get("NIGHTSHIFT_HOME") or
-                Path(__file__).resolve().parent.parent).resolve()
+                Path(__file__).resolve().parents[2]).resolve()  # repo root: src/nightshift/cli.py
 
 
 def new_dir(parent: Path, name: str) -> Path:

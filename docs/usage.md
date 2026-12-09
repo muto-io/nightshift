@@ -37,9 +37,10 @@ For both container providers, nightshift applies its own flags and egress proxy.
 Podman. "Rootless" depends on your engine: rootless Podman is rootless, standard Docker has a root
 daemon. Rootless Docker is not supported (file ownership). Podman is untested so far.
 
-The upstream `docker-sandbox` skill is included for interactive use. Read
-`third_party/claude-code-rootless-sandbox/UPSTREAM.md` first. The included script lets your environment
-settings win and masks `.env`/key files, but it still defaults to the host network.
+The `rootless-sandbox` image builds on `ghcr.io/zpascal/claude-code-sandbox`, pinned by tag and digest
+in `sandbox/rootless.Dockerfile`. It is published for linux/amd64 only; on Apple Silicon it runs
+emulated. To run Claude interactively in that sandbox, use the launch script and `docker-sandbox` skill
+from [the sandbox repository](https://github.com/ZPascal/claude-code-rootless-sandbox).
 
 ## First run
 

@@ -341,3 +341,11 @@ def test_dashboard_lists_team_agents_once(root, tmp_path):
                                      {"key": "attempt-1/main", "name": "main"}]}
     rows = Collector(root)._agents(tmp_path, info, {"tester": {}}, "running")
     assert [r["name"] for r in rows] == ["router", "main", "tester"]
+
+
+def test_default_root_is_repo_root(monkeypatch):
+    import argparse
+    from nightshift.cli import home
+    monkeypatch.delenv("NIGHTSHIFT_HOME", raising=False)
+    root = home(argparse.Namespace(root=None))
+    assert (root / "sandboxes" / "default.yaml").is_file()

@@ -16,6 +16,9 @@ updates:
   - package-ecosystem: uv
     directory: /
     schedule: {interval: weekly}
+    # Update uv.lock only. The minimums in pyproject.toml are what nightshift
+    # needs and are raised by hand, not on every release.
+    versioning-strategy: lockfile-only
     commit-message: {prefix: "build(deps)"}
     groups:
       python:
@@ -25,6 +28,10 @@ updates:
     directory: /sandbox
     schedule: {interval: weekly}
     commit-message: {prefix: "build(deps)"}
+    ignore:
+      # Node: LTS releases only. Odd majors are never LTS.
+      - dependency-name: node
+        versions: [">= 23, < 24", ">= 25, < 26", ">= 27, < 28", ">= 29, < 30", ">= 31, < 32"]
     groups:
       docker:
         update-types: [minor, patch]

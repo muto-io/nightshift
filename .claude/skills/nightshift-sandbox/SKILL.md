@@ -9,7 +9,7 @@ Profiles live in `sandboxes/<name>.yaml`; jobs select one with `sandbox: <name>`
 
 | Key | Meaning |
 |---|---|
-| `provider` | `rootless-sandbox` (default), `builtin` or `external` (see `docs/external-sandbox.md`) |
+| `provider` | `rootless-sandbox` (default), `builtin` (both native on amd64 and arm64) or `external` (see `docs/external-sandbox.md`) |
 | `engine` | `auto`, `podman`, `docker` |
 | `command` | adapter for `external`; ask the user before adding or changing it |
 | `image` | override the provider's image |

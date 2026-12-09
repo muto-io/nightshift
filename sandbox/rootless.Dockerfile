@@ -1,6 +1,6 @@
 # Base: the extended image published by ZPascal/claude-code-rootless-sandbox.
 # Pinned by tag and digest; Dependabot proposes updates.
-FROM ghcr.io/zpascal/claude-code-sandbox:1.1.3-extended@sha256:43110f77ee69f86b99f13e97fd4e36415684e7a411ddf45e30b67c01ee23aa5f
+FROM ghcr.io/zpascal/claude-code-sandbox:1.2.0-extended@sha256:64983912dcd64359304f52367d724c848fabd8c77d079278f0d6ca5658d1e339
 USER root
 ARG CLAUDE_CODE_VERSION=latest
 RUN npm install -g @anthropic-ai/claude-code@${CLAUDE_CODE_VERSION} && npm cache clean --force \

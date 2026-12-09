@@ -396,10 +396,10 @@ python3 -m nightshift resume runs/&lt;id&gt;</code></pre>
         <table>
           <thead><tr><th>Area</th><th>State</th><th>Details</th></tr></thead>
           <tbody>
-            <tr><td>Orchestrator, queue, report</td><td><span class="state done">Tested</span></td><td>Covered by the test suite and CI, but against a stand-in for the Claude API. Start with <code>jobs/hello.yaml</code> and a key with a spend limit.</td></tr>
-            <tr><td>Docker (root daemon)</td><td><span class="state done">Builds in CI</span></td><td>Both sandbox images are built in CI and start Claude Code. Full overnight runs have only been tried with a hand-built image.</td></tr>
-            <tr><td>Podman</td><td><span class="state part">Untested</span></td><td>Preferred by <code>engine: auto</code>, but not tested yet. Rootless Docker is not supported.</td></tr>
-            <tr><td>Apple Silicon</td><td><span class="state part">Emulated</span></td><td>The default image is linux/amd64 only and runs emulated.</td></tr>
+            <tr><td>Orchestrator, queue, report</td><td><span class="state done">Tested</span></td><td>Covered by the test suite and CI on Linux and macOS, but against a stand-in for the Claude API. Start with <code>jobs/hello.yaml</code> and a key with a spend limit.</td></tr>
+            <tr><td>Docker (root daemon)</td><td><span class="state done">Tested in CI</span></td><td>Both sandbox images are built in CI and run real jobs in containers: dependencies, <code>auto</code> mode, <code>verify</code> and the egress proxy. The agent is a stand-in for Claude Code.</td></tr>
+            <tr><td>Podman (rootless)</td><td><span class="state done">Tested in CI</span></td><td>The same container tests as Docker, with rootless Podman 4.9 on amd64 and arm64. Preferred by <code>engine: auto</code>. Rootless Docker is not supported.</td></tr>
+            <tr><td>Apple Silicon</td><td><span class="state done">Native arm64</span></td><td>Both sandbox images build and run natively on arm64. They are tested in CI on arm64 Linux with Docker and Podman. Docker Desktop and Podman on a Mac are not tested directly.</td></tr>
             <tr><td>Cost limits</td><td><span class="state part">Estimate</span></td><td>Based on Claude Code's own cost estimate. They can be overshot a little.</td></tr>
             <tr><td>Advisor model</td><td><span class="state open">Experimental</span></td><td>Whether it activates behind the restricted proxy is untested. Check the transcript of your first run.</td></tr>
             <tr><td>Your computer</td><td><span class="state open">Required</span></td><td>It must be on and awake during the night. Nothing runs in the cloud.</td></tr>
@@ -423,6 +423,7 @@ cp .env.example .env &amp;&amp; chmod 600 .env   <span class="c"># add a key</sp
 set -a; . ./.env; set +a
 python3 -m nightshift run jobs/hello.yaml   <span class="c"># capped at $1</span></code></pre>
       </div>
+      <p class="fine">The same steps work on Apple Silicon. <a href="https://github.com/muto-io/nightshift/blob/main/docs/usage.md#apple-silicon-and-arm64">Details</a></p>
       <div class="cta">
         <a class="btn primary" href="https://github.com/muto-io/nightshift/blob/main/docs/usage.md">Full setup guide</a>
         <a class="btn ghost" href="https://github.com/muto-io/nightshift/issues">Report an issue</a>

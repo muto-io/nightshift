@@ -1,0 +1,4 @@
+# A sandbox image with tests/fake_claude.py as the claude binary: real containers, no API key.
+ARG BASE=nightshift-sandbox:latest
+FROM ${BASE}
+COPY --chmod=755 fake_claude.py /usr/local/bin/fake-claude

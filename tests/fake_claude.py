@@ -2,6 +2,7 @@
 """Stands in for the claude CLI. The prompt on stdin selects the behaviour."""
 import json
 import os
+import socket
 import sys
 import time
 from pathlib import Path
@@ -25,7 +26,7 @@ if "--json-schema" in argv:
     done(structured={"rationale": "two steps", "steps": [
         {"id": "second", "role": "checker", "prompt": "WRITE b.txt", "depends_on": ["first"]},
         {"id": "first", "role": "builder", "prompt": "WRITE a.txt", "tools": tools}]})
-first_line = next((l for l in prompt.splitlines() if l.startswith(("WRITE", "FAIL", "SLEEP", "RATE", "GITTRAP"))), "")
+first_line = next((l for l in prompt.splitlines() if l.startswith(("WRITE", "FAIL", "SLEEP", "RATE", "GITTRAP", "NET"))), "")
 word, _, arg = first_line.partition(" ")
 if word == "FAIL":
     done(False, "boom")
@@ -42,4 +43,20 @@ if word == "GITTRAP":
     os.system("git init -q nested && git -C nested -c user.name=a -c user.email=a@b commit -q --allow-empty -m x")
     os.system(f"git -C nested config core.fsmonitor 'touch {arg}'")
     Path("nested/f.txt").write_text("x\n")
+if word == "NET":
+    # Container tests: what the egress proxy lets through, and that nothing bypasses it.
+    def connect(host):
+        proxy = os.environ["HTTPS_PROXY"].removeprefix("http://")
+        name, _, port = proxy.rpartition(":")
+        with socket.create_connection((name, int(port)), timeout=20) as sock:
+            sock.sendall(f"CONNECT {host}:443 HTTP/1.1\r\nHost: {host}:443\r\n\r\n".encode())
+            return sock.recv(64).split()[1].decode()
+
+    try:
+        socket.create_connection(("1.1.1.1", 443), timeout=5).close()
+        direct = "open"
+    except OSError:
+        direct = "blocked"
+    Path("net.txt").write_text(f"allowed {connect(arg)}\ndenied {connect('example.com')}\n"
+                               f"direct {direct}\n")
 done(text=f"handled {first_line}")

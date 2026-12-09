@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nightshift — Give Claude a list of jobs in the evening. Read the results in the morning.</title>
+<meta name="description" content="Queue Claude Code jobs in the evening, read the results in the morning. Each job runs in its own sandboxed container with cost and time limits.">
+<meta name="theme-color" content="#0b1020">
+<meta property="og:title" content="Nightshift">
+<meta property="og:description" content="Give Claude a list of jobs in the evening. Read the results in the morning.">
+<meta property="og:image" content="https://muto-io.github.io/nightshift/social-preview.png">
+<meta property="og:url" content="https://muto-io.github.io/nightshift/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<style>
+  :root {
+    --bg: #0b1020;
+    --bg-2: #111832;
+    --ink: #f5f5f7;
+    --ink-2: #a1a7bb;
+    --ink-3: #6e7591;
+    --moon: #f2e3b3;
+    --amber: #ffb84d;
+    --idle: #5b6b8c;
+    --ok: #7ad19b;
+    --warn: #ff8a7a;
+    --glass: rgba(255, 255, 255, 0.045);
+    --line: rgba(255, 255, 255, 0.09);
+    --radius: 22px;
+    --max: 1080px;
+    --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    font-family: var(--font);
+    color: var(--ink);
+    background:
+      radial-gradient(1200px 600px at 75% -10%, rgba(255, 184, 77, 0.10), transparent 60%),
+      radial-gradient(900px 500px at 10% 0%, rgba(91, 107, 140, 0.25), transparent 60%),
+      var(--bg);
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    letter-spacing: -0.005em;
+  }
+  a { color: var(--amber); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  a:focus-visible, button:focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; border-radius: 6px; }
+  .wrap { max-width: var(--max); margin: 0 auto; padding: 0 24px; }
+
+  /* Navigation */
+  nav {
+    position: sticky; top: 0; z-index: 10;
+    backdrop-filter: saturate(180%) blur(20px);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    background: rgba(11, 16, 32, 0.72);
+    border-bottom: 1px solid var(--line);
+  }
+  nav .wrap { display: flex; align-items: center; justify-content: space-between; height: 52px; }
+  .brand { display: flex; align-items: center; gap: 10px; color: var(--ink); font-weight: 600; font-size: 15px; }
+  .brand img { width: 24px; height: 24px; border-radius: 6px; }
+  nav ul { display: flex; gap: 26px; list-style: none; margin: 0; padding: 0; font-size: 13px; }
+  nav ul a { color: var(--ink-2); }
+  nav ul a:hover { color: var(--ink); text-decoration: none; }
+  @media (max-width: 720px) { nav ul li:not(:last-child) { display: none; } }
+
+  /* Hero */
+  .hero { text-align: center; padding-top: 110px; padding-bottom: 90px; }
+  .hero .logo { width: 116px; height: 116px; border-radius: 28px; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5), 0 0 0 1px var(--line); }
+  .eyebrow { margin: 34px 0 10px; color: var(--amber); font-weight: 600; font-size: 15px; letter-spacing: 0.02em; }
+  h1 {
+    margin: 0 auto; max-width: 880px;
+    font-size: clamp(40px, 7vw, 76px); line-height: 1.04; font-weight: 700; letter-spacing: -0.035em;
+    background: linear-gradient(180deg, #ffffff 30%, #c9cde0 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .lead { margin: 24px auto 0; max-width: 640px; font-size: clamp(18px, 2.2vw, 22px); color: var(--ink-2); }
+  .cta { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; margin-top: 38px; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px; padding: 12px 22px; border-radius: 980px;
+    font-size: 16px; font-weight: 500; transition: transform .15s ease, background .15s ease;
+  }
+  .btn:hover { text-decoration: none; transform: translateY(-1px); }
+  .btn.primary { background: var(--amber); color: #1b1404; }
+  .btn.primary:hover { background: #ffc66d; }
+  .btn.ghost { color: var(--ink); border: 1px solid var(--line); background: var(--glass); }
+  .fine { margin-top: 20px; font-size: 13px; color: var(--ink-3); }
+
+  /* Sections */
+  section { padding: 96px 0; border-top: 1px solid var(--line); }
+  h2 { font-size: clamp(30px, 4.6vw, 48px); line-height: 1.1; letter-spacing: -0.03em; margin: 0 0 14px; font-weight: 700; }
+  .sub { color: var(--ink-2); font-size: 19px; max-width: 680px; margin: 0 0 52px; }
+  .center { text-align: center; }
+  .center .sub { margin-left: auto; margin-right: auto; }
+
+  /* Timeline: evening, night, morning */
+  .timeline { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  @media (max-width: 820px) { .timeline { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--glass); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 30px 28px; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  }
+  .card .time { font-family: var(--mono); font-size: 12px; color: var(--ink-3); text-transform: uppercase; letter-spacing: 0.12em; }
+  .card h3 { font-size: 22px; margin: 8px 0 10px; letter-spacing: -0.02em; }
+  .card p { margin: 0; color: var(--ink-2); font-size: 16px; }
+  .card code { font-family: var(--mono); font-size: 13.5px; color: var(--moon); }
+
+  /* Agents status strip */
+  .agents { display: flex; gap: 14px; justify-content: center; margin: 0 0 18px; }
+  .dot { width: 14px; height: 14px; border-radius: 50%; background: var(--idle); position: relative; }
+  .dot.live { background: var(--amber); }
+  .dot.live::after {
+    content: ""; position: absolute; inset: -7px; border-radius: 50%; border: 2px solid var(--amber); opacity: .35;
+    animation: pulse 2.2s ease-out infinite;
+  }
+  @keyframes pulse { 0% { transform: scale(.6); opacity: .6; } 100% { transform: scale(1.5); opacity: 0; } }
+
+  /* Feature grid */
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  @media (max-width: 920px) { .grid { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 600px) { .grid { grid-template-columns: 1fr; } }
+  .feature .icon {
+    width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; margin-bottom: 18px;
+    background: rgba(255, 184, 77, 0.12); color: var(--amber);
+  }
+  .feature .icon svg { width: 22px; height: 22px; }
+  .feature h3 { font-size: 19px; }
+
+  /* Code */
+  .code-wrap { display: grid; grid-template-columns: 1.2fr 1fr; gap: 18px; }
+  @media (max-width: 860px) { .code-wrap { grid-template-columns: 1fr; } }
+  .code {
+    background: #070b17; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden;
+  }
+  .code .bar { display: flex; align-items: center; gap: 7px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+  .code .bar i { width: 11px; height: 11px; border-radius: 50%; background: #2a3150; display: block; }
+  .code .bar span { margin-left: 10px; font-family: var(--mono); font-size: 12px; color: var(--ink-3); }
+  pre { margin: 0; padding: 20px 22px; overflow-x: auto; font-family: var(--mono); font-size: 13.5px; line-height: 1.7; color: #d9dcea; }
+  .k { color: #9fb4ff; } .s { color: var(--moon); } .n { color: var(--amber); } .c { color: var(--ink-3); }
+
+  /* Modes */
+  .modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  @media (max-width: 820px) { .modes { grid-template-columns: 1fr; } }
+  .tag { display: inline-block; font-family: var(--mono); font-size: 13px; padding: 3px 10px; border-radius: 8px; background: rgba(255,255,255,.07); color: var(--moon); }
+
+  /* Transparency: two columns */
+  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  @media (max-width: 820px) { .split { grid-template-columns: 1fr; } }
+  .list { list-style: none; margin: 18px 0 0; padding: 0; }
+  .list li { position: relative; padding: 10px 0 10px 30px; color: var(--ink-2); font-size: 15.5px; border-top: 1px solid var(--line); }
+  .list li:first-child { border-top: 0; }
+  .list li::before { position: absolute; left: 2px; top: 10px; font-weight: 700; }
+  .list.yes li::before { content: "✓"; color: var(--ok); }
+  .list.no li::before { content: "!"; color: var(--warn); left: 6px; }
+  .list code { font-family: var(--mono); font-size: 13px; color: var(--moon); }
+  .card h3 .pill { font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 980px; margin-left: 8px; vertical-align: middle; letter-spacing: 0; }
+  .pill.ok { background: rgba(122, 209, 155, .14); color: var(--ok); }
+  .pill.warn { background: rgba(255, 138, 122, .14); color: var(--warn); }
+
+  /* Status table */
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  th, td { text-align: left; padding: 14px 16px; border-top: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--ink-3); font-weight: 500; font-size: 12px; text-transform: uppercase; letter-spacing: .1em; border-top: 0; }
+  td:first-child { color: var(--ink); font-weight: 500; white-space: nowrap; }
+  td { color: var(--ink-2); }
+  .table-card { padding: 8px 6px; overflow-x: auto; }
+  .state { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+  .state::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+  .state.done { color: var(--ok); } .state.part { color: var(--amber); } .state.open { color: var(--warn); }
+
+  footer { border-top: 1px solid var(--line); padding: 48px 0 64px; color: var(--ink-3); font-size: 13px; }
+  footer .row { display: flex; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
+  footer p { margin: 6px 0; max-width: 640px; }
+  footer a { color: var(--ink-2); }
+
+  /* Reveal on scroll */
+  .reveal { opacity: 0; transform: translateY(18px); transition: opacity .7s ease, transform .7s ease; }
+  .reveal.in { opacity: 1; transform: none; }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    .reveal { opacity: 1; transform: none; transition: none; }
+    .dot.live::after { animation: none; }
+    .btn { transition: none; }
+  }
+  .no-js .reveal { opacity: 1; transform: none; }
+</style>
+</head>
+<body class="no-js">
+
+<nav aria-label="Main">
+  <div class="wrap">
+    <a class="brand" href="#top"><img src="logo.svg" alt="" width="24" height="24">Nightshift</a>
+    <ul>
+      <li><a href="#how">How it works</a></li>
+      <li><a href="#features">Features</a></li>
+      <li><a href="#security">Security</a></li>
+      <li><a href="#status">Status</a></li>
+      <li><a href="https://github.com/muto-io/nightshift">GitHub</a></li>
+    </ul>
+  </div>
+</nav>
+
+<main id="top">
+  <header class="hero wrap">
+    <img class="logo" src="logo.svg" alt="Nightshift logo: a crescent moon over three small lights" width="116" height="116">
+    <p class="eyebrow">Open source · Apache 2.0 · Self-hosted</p>
+    <h1>Hand over the work.<br>Go home.</h1>
+    <p class="lead">Give Claude Code a list of jobs in the evening. Each one runs in its own throwaway container overnight. In the morning, you read a report and review the patches.</p>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/muto-io/nightshift">View on GitHub</a>
+      <a class="btn ghost" href="https://github.com/muto-io/nightshift/blob/main/docs/usage.md">Read the docs</a>
+    </div>
+    <p class="fine">Nothing is merged or pushed for you. Ever.</p>
+  </header>
+
+  <section id="how">
+    <div class="wrap">
+      <div class="center reveal">
+        <div class="agents" aria-hidden="true"><span class="dot"></span><span class="dot"></span><span class="dot live"></span></div>
+        <h2>One night, three steps.</h2>
+        <p class="sub">Hospitals, bakeries and print shops solved "more work than daytime" long ago: a second crew that works while the first one sleeps and leaves notes behind.</p>
+      </div>
+      <div class="timeline">
+        <article class="card reveal">
+          <div class="time">Evening</div>
+          <h3>Write it down.</h3>
+          <p>Describe your tasks in a YAML file: prompts, order, dependencies, and a cost and time limit for each. Then queue it with <code>nightshift submit</code>.</p>
+        </article>
+        <article class="card reveal">
+          <div class="time">Night</div>
+          <h3>Agents work.</h3>
+          <p>A cron job starts the orchestrator. It runs each job in a fresh container, in the right order, and stops at your budget and deadline.</p>
+        </article>
+        <article class="card reveal">
+          <div class="time">Morning</div>
+          <h3>Read the handover.</h3>
+          <p><code>nightshift report</code> shows what worked, what failed and what it cost, with a patch for every job. You decide what to apply.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="features">
+    <div class="wrap">
+      <div class="reveal">
+        <h2>Everything a night shift needs.</h2>
+        <p class="sub">Small, file-based and readable. No cloud service, no account, no database.</p>
+      </div>
+      <div class="grid">
+        <article class="card feature reveal">
+          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg></div>
+          <h3>Jobs in a YAML file</h3>
+          <p>Prompts, order, dependencies, and a cost and time limit per job. Results from one job become read-only inputs for the next.</p>
+        </article>
+        <article class="card feature reveal">
+          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M12 7.5v4M12 11.5 6.5 17M12 11.5l5.5 5.5"/></svg></div>
+          <h3>Three ways to run</h3>
+          <p>One agent, a team you define, or <code>auto</code>: a planner proposes agents and the orchestrator checks the plan before it runs.</p>
+        </article>
+        <article class="card feature reveal">
+          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>
+          <h3>Sandboxed by default</h3>
+          <p>Every agent runs in a fresh container without root rights or an open network. The only way out is a proxy that allows the hosts you list.</p>
+        </article>
+        <article class="card feature reveal">
+          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></div>
+          <h3>Model choice</h3>
+          <p>Cheap models for simple tasks, stronger ones for hard tasks. Pick one yourself, or let a router rate each task. Failed attempts move one tier up.</p>
+        </article>
+        <article class="card feature reveal">
+          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M7 9h4M7 13h10"/></svg></div>
+          <h3>Local dashboard</h3>
+          <p>One page that shows which job and which agent is working right now, refreshed every two seconds. Read-only, on 127.0.0.1 only.</p>
+        </article>
+        <article class="card feature reveal">
+          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 3 8l9 5 9-5-9-5z"/><path d="m3 13 9 5 9-5"/></svg></div>
+          <h3>Skills built in</h3>
+          <p>Default skill sets per job, plus <code>/nightshift-plan</code>, <code>/nightshift-review</code> and <code>/nightshift-sandbox</code> to let Claude drive it.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="look">
+    <div class="wrap">
+      <div class="reveal">
+        <h2>A quick look.</h2>
+        <p class="sub">Two jobs: a review, then tests for what the review found. Capped at $10 and done by 6:30.</p>
+      </div>
+      <div class="code-wrap">
+        <div class="code reveal">
+          <div class="bar"><i></i><i></i><i></i><span>jobs/tonight.yaml</span></div>
+<pre><code><span class="k">version</span>: <span class="n">1</span>
+<span class="k">name</span>: <span class="s">tonight</span>
+<span class="k">run</span>: {<span class="k">max_total_usd</span>: <span class="n">10</span>, <span class="k">deadline</span>: <span class="s">"06:30"</span>}
+<span class="k">jobs</span>:
+  - <span class="k">id</span>: <span class="s">review</span>
+    <span class="k">prompt</span>: <span class="s">Review the code in this project.</span>
+            <span class="s">Do not change source files.</span>
+    <span class="k">source</span>: {<span class="k">path</span>: <span class="s">./my-project</span>}
+    <span class="k">verify</span>: <span class="s">test -s REVIEW.md</span>
+  - <span class="k">id</span>: <span class="s">tests</span>
+    <span class="k">depends_on</span>: [<span class="s">review</span>]
+    <span class="k">mode</span>: <span class="s">auto</span>
+    <span class="k">model</span>: <span class="s">auto</span>
+    <span class="k">prompt</span>: <span class="s">Add tests for the problems found</span>
+            <span class="s">in /inputs/review/REVIEW.md.</span>
+    <span class="k">source</span>: {<span class="k">from</span>: <span class="s">review</span>}</code></pre>
+        </div>
+        <div class="code reveal">
+          <div class="bar"><i></i><i></i><i></i><span>terminal</span></div>
+<pre><code><span class="c"># evening</span>
+python3 -m nightshift submit jobs/tonight.yaml
+
+<span class="c"># optional: watch it work</span>
+python3 -m nightshift dashboard
+
+<span class="c"># morning</span>
+python3 -m nightshift report
+
+<span class="c"># rerun what did not succeed</span>
+python3 -m nightshift resume runs/&lt;id&gt;</code></pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="modes">
+    <div class="wrap">
+      <div class="reveal">
+        <h2>Pick how much help a job gets.</h2>
+        <p class="sub">The mode decides how many agents work on a job. Limits on agents, tools and skills always apply.</p>
+      </div>
+      <div class="modes">
+        <article class="card reveal">
+          <span class="tag">single</span>
+          <h3>One agent</h3>
+          <p>The simplest case. One agent, one container, one task.</p>
+        </article>
+        <article class="card reveal">
+          <span class="tag">team</span>
+          <h3>Your team</h3>
+          <p>You declare the agents. The main agent delegates to them inside one container.</p>
+        </article>
+        <article class="card reveal">
+          <span class="tag">auto</span>
+          <h3>Planned</h3>
+          <p>A read-only planner proposes the steps. Any plan that asks for more than the job allows is rejected. Each step then runs in its own container.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="security">
+    <div class="wrap">
+      <div class="reveal">
+        <h2>Open about what it protects. And what it doesn't.</h2>
+        <p class="sub">An agent with a shell needs walls. Here is exactly where they are, and where they end.</p>
+      </div>
+      <div class="split">
+        <article class="card reveal">
+          <h3>What the sandbox does <span class="pill ok">Protected</span></h3>
+          <ul class="list yes">
+            <li>Non-root, all capabilities dropped, <code>no-new-privileges</code>, read-only root filesystem, resource limits.</li>
+            <li>Internal network only. The way out is a proxy that allows listed hosts over HTTPS.</li>
+            <li>Sources are copied. <code>.env</code>, key files and <code>.git</code> are left out.</li>
+            <li>Hooks, settings and <code>CLAUDE.md</code> in the workspace are not loaded.</li>
+            <li>Tools are listed explicitly. Permission checks are never skipped.</li>
+            <li>Your original directories are never modified. Nothing is pushed or merged.</li>
+          </ul>
+        </article>
+        <article class="card reveal">
+          <h3>What it does not do <span class="pill warn">Your call</span></h3>
+          <ul class="list no">
+            <li>The agent can read its own API key. Use a dedicated key with a spend limit.</li>
+            <li>Every allowed host is a possible leak path, including the API itself.</li>
+            <li><code>WebSearch</code> and <code>WebFetch</code> run outside the proxy. Keep them away from private data.</li>
+            <li>Secrets under other file names are copied with the source. Check what you point jobs at.</li>
+            <li>Containers share your kernel. For untrusted code, use a VM or a separate machine.</li>
+            <li>Review result files before you run them on your machine.</li>
+          </ul>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="status">
+    <div class="wrap">
+      <div class="reveal">
+        <h2>Where it stands today.</h2>
+        <p class="sub">Nightshift is young. This is what has been tested, and what has not.</p>
+      </div>
+      <div class="card table-card reveal">
+        <table>
+          <thead><tr><th>Area</th><th>State</th><th>Details</th></tr></thead>
+          <tbody>
+            <tr><td>Orchestrator, queue, report</td><td><span class="state done">Tested</span></td><td>Covered by the test suite and CI, but against a stand-in for the Claude API. Start with <code>jobs/hello.yaml</code> and a key with a spend limit.</td></tr>
+            <tr><td>Docker (root daemon)</td><td><span class="state done">Builds in CI</span></td><td>Both sandbox images are built in CI and start Claude Code. Full overnight runs have only been tried with a hand-built image.</td></tr>
+            <tr><td>Podman</td><td><span class="state part">Untested</span></td><td>Preferred by <code>engine: auto</code>, but not tested yet. Rootless Docker is not supported.</td></tr>
+            <tr><td>Apple Silicon</td><td><span class="state part">Emulated</span></td><td>The default image is linux/amd64 only and runs emulated.</td></tr>
+            <tr><td>Cost limits</td><td><span class="state part">Estimate</span></td><td>Based on Claude Code's own cost estimate. They can be overshot a little.</td></tr>
+            <tr><td>Advisor model</td><td><span class="state open">Experimental</span></td><td>Whether it activates behind the restricted proxy is untested. Check the transcript of your first run.</td></tr>
+            <tr><td>Your computer</td><td><span class="state open">Required</span></td><td>It must be on and awake during the night. Nothing runs in the cloud.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="start" class="center">
+    <div class="wrap reveal">
+      <h2>Start tonight.</h2>
+      <p class="sub">Linux or macOS, Python 3.10+, git, and Docker or Podman.</p>
+      <div class="code" style="max-width:640px;margin:0 auto;text-align:left">
+        <div class="bar"><i></i><i></i><i></i><span>setup</span></div>
+<pre><code>git clone https://github.com/muto-io/nightshift
+cd nightshift
+pip install -e .
+sandbox/build.sh
+cp .env.example .env &amp;&amp; chmod 600 .env   <span class="c"># add a key</span>
+set -a; . ./.env; set +a
+python3 -m nightshift run jobs/hello.yaml   <span class="c"># capped at $1</span></code></pre>
+      </div>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/muto-io/nightshift/blob/main/docs/usage.md">Full setup guide</a>
+        <a class="btn ghost" href="https://github.com/muto-io/nightshift/issues">Report an issue</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap row">
+    <div>
+      <p><strong style="color:var(--ink-2)">Nightshift</strong> is licensed under the <a href="https://github.com/muto-io/nightshift/blob/main/LICENSE">Apache License 2.0</a>.</p>
+      <p>The default sandbox image comes from <a href="https://github.com/ZPascal/claude-code-rootless-sandbox">ZPascal/claude-code-rootless-sandbox</a> (Apache 2.0).</p>
+      <p>Nightshift is an independent project and is neither produced by Anthropic nor affiliated with Anthropic in any way.</p>
+    </div>
+    <div>
+      <p>This page loads no fonts, scripts or trackers from other sites.</p>
+      <p><a href="https://github.com/muto-io/nightshift">github.com/muto-io/nightshift</a></p>
+    </div>
+  </div>
+</footer>
+
+<script>
+  document.body.classList.remove("no-js");
+  var items = document.querySelectorAll(".reveal");
+  if ("IntersectionObserver" in window) {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } });
+    }, { threshold: 0.12 });
+    items.forEach(function (el) { io.observe(el); });
+  } else {
+    items.forEach(function (el) { el.classList.add("in"); });
+  }
+</script>
+</body>
+</html>

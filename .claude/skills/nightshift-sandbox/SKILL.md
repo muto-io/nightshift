@@ -19,6 +19,6 @@ Profiles live in `sandboxes/<name>.yaml`; jobs select one with `sandbox: <name>`
 | `allow_tools` | ceiling for the tools any job or planner may use |
 | `env`, `pass_env` | fixed variables, and host variables passed by name |
 
-Do not use the `docker-sandbox` skill or its `run-claude-sandbox.sh` script for this: they are for interactive use, run on the host network and mount the whole directory.
+Do not use the global `docker-sandbox` skill for this: it is for interactive use, runs on the host network and mounts the whole directory. Nightshift builds its own image from `sandbox/rootless.Dockerfile`.
 
 Rules: start from `default.yaml` and add the minimum. Explain each added host. Always ask before `network: open`, `allow_private: true`, extra `pass_env` entries, or combining web tools with private data. Check with `python3 -m nightshift validate` on a job file that uses the profile.

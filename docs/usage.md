@@ -38,7 +38,7 @@ Each profile in `sandboxes/` picks one with `provider`; a job picks a profile wi
 
 For both container providers, nightshift applies its own flags and egress proxy. `engine: auto` prefers
 Podman. "Rootless" depends on your engine: rootless Podman is rootless, standard Docker has a root
-daemon. Rootless Docker is not supported (file ownership).
+daemon. Rootless Docker is currently not supported (file ownership).
 
 The `rootless-sandbox` image builds on `ghcr.io/zpascal/claude-code-sandbox`, pinned by tag and digest
 in `sandbox/rootless.Dockerfile`, for linux/amd64 and linux/arm64. To run Claude interactively in

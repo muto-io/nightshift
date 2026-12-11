@@ -23,6 +23,9 @@ sandbox/build.sh                         # default sandbox: rootless-sandbox
 cp .env.example .env && chmod 600 .env   # add an API key or setup-token
 ```
 
+This works the same on Apple Silicon and other arm64 machines, see
+[Apple Silicon and arm64](#apple-silicon-and-arm64).
+
 ## Sandbox solutions
 
 Each profile in `sandboxes/` picks one with `provider`; a job picks a profile with `sandbox:`.
@@ -35,12 +38,41 @@ Each profile in `sandboxes/` picks one with `provider`; a job picks a profile wi
 
 For both container providers, nightshift applies its own flags and egress proxy. `engine: auto` prefers
 Podman. "Rootless" depends on your engine: rootless Podman is rootless, standard Docker has a root
-daemon. Rootless Docker is not supported (file ownership). Podman is untested so far.
+daemon. Rootless Docker is currently not supported (file ownership).
 
 The `rootless-sandbox` image builds on `ghcr.io/zpascal/claude-code-sandbox`, pinned by tag and digest
-in `sandbox/rootless.Dockerfile`. It is published for linux/amd64 only; on Apple Silicon it runs
-emulated. To run Claude interactively in that sandbox, use the launch script and `docker-sandbox` skill
-from [the sandbox repository](https://github.com/ZPascal/claude-code-rootless-sandbox).
+in `sandbox/rootless.Dockerfile`, for linux/amd64 and linux/arm64. To run Claude interactively in
+that sandbox, use the launch script and `docker-sandbox` skill from
+[the sandbox repository](https://github.com/ZPascal/claude-code-rootless-sandbox).
+
+### What CI tests
+
+Every push runs real jobs through real containers, with a stand-in for the `claude` CLI instead of the
+API (`tests/test_containers.py`): dependent jobs with read-only inputs, `auto` mode, `verify`, the
+read-only root filesystem, and the egress proxy (an allowed host gets through, any other host is
+refused, a direct connection fails).
+
+| | amd64 (Linux) | arm64 (Linux, stands in for Apple Silicon) |
+|---|---|---|
+| Docker, `rootless-sandbox` | runs | runs |
+| Docker, `builtin` | runs | runs |
+| Podman (rootless), `rootless-sandbox` | runs | runs |
+| Podman (rootless), `builtin` | runs | runs |
+
+Podman is tested rootless, as version 4.9.3 from Ubuntu 24.04, with cgroups v2 and netavark. The unit
+tests also run on macOS (Apple Silicon). Not covered: hosted macOS runners cannot run Linux containers,
+so Docker Desktop and Podman machine on a Mac are not tested directly. They run the same linux/arm64
+containers as the arm64 column.
+
+### Apple Silicon and arm64
+
+Both providers build for your machine's own architecture, so nothing runs emulated. The steps are
+the same as on amd64. `PLATFORM=linux/amd64 sandbox/build.sh` forces another architecture, if you
+need one.
+
+On a Mac, Docker Desktop and Podman run containers in a Linux VM. Give that VM enough memory for
+your profiles (`memory: 4g` in `default.yaml`), and check that it can mount the nightshift directory
+(by default, both share your home folder).
 
 ## First run
 
@@ -165,10 +197,14 @@ What it does **not** do:
 pip install pytest PyYAML && python3 -m pytest -q
 ```
 
+The container tests need a sandbox image with the stand-in `claude` added, and are skipped otherwise:
+
+```bash
+sandbox/build.sh builtin
+podman build -t nightshift-test:latest --build-arg BASE=nightshift-sandbox:latest \
+  -f tests/container/Containerfile tests
+NIGHTSHIFT_TEST_ENGINE=podman NIGHTSHIFT_TEST_IMAGE=nightshift-test:latest \
+  python3 -m pytest -v tests/test_containers.py
+```
+
 `--engine local --allow-unsandboxed` runs without containers, for debugging only.
-
-## Alternative
-
-If you do not need your own containers, Claude Code has built-in cloud scheduled tasks
-(https://code.claude.com/docs/en/routines). nightshift is for self-hosted sandboxes,
-job dependencies and a queue defined in files.

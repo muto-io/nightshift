@@ -3,8 +3,13 @@ on: [push, pull_request]
 permissions:
   contents: read
 jobs:
+  # Unit tests on Linux and on macOS with Apple Silicon (macos-latest is arm64).
   test:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       # v6.0.3+ is required: this repository uses SHA-256 object IDs
       - uses: actions/checkout@v7
@@ -12,7 +17,46 @@ jobs:
         with: {python-version: "3.12"}
       - run: pip install pytest PyYAML
       - run: python -m pytest -q
-      - run: RUNTIME=docker sandbox/build.sh rootless-sandbox
-      - run: docker run --rm nightshift-rootless:latest claude --version
-      - run: RUNTIME=docker sandbox/build.sh builtin
-      - run: docker run --rm nightshift-sandbox:latest claude --version
+
+  # Full runs through real containers, with a stand-in for the claude CLI (no API key).
+  # Hosted macOS runners cannot run Linux containers (no nested virtualization), so
+  # ubuntu-24.04-arm stands in for Apple Silicon: Docker Desktop and Podman machine run the
+  # same linux/arm64 containers there. Every image is built natively, without emulation.
+  containers:
+    name: containers (${{ matrix.engine }}, ${{ matrix.provider }}, ${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [amd64, arm64]
+        engine: [docker, podman]
+        provider: [rootless-sandbox, builtin]
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    timeout-minutes: 20
+    env:
+      RUNTIME: ${{ matrix.engine }}
+      IMAGE: ${{ matrix.provider == 'builtin' && 'nightshift-sandbox:latest' || 'nightshift-rootless:latest' }}
+      PLATFORM: linux/${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: {python-version: "3.12"}
+      - run: pip install pytest PyYAML
+      - name: Install Podman
+        if: matrix.engine == 'podman'
+        run: |
+          command -v podman || { sudo apt-get update && sudo apt-get install -y podman; }
+          podman version
+          podman info --format '{{.Host.CgroupsVersion}} {{.Host.NetworkBackend}} {{.Host.Security.Rootless}}'
+      - run: sandbox/build.sh ${{ matrix.provider }}
+      - name: Check the image is native
+        run: test "$($RUNTIME image inspect --format '{{.Os}}/{{.Architecture}}' "$IMAGE")" = "$PLATFORM"
+      - run: $RUNTIME run --rm --platform "$PLATFORM" "$IMAGE" claude --version
+      - name: Add the stand-in claude
+        run: >
+          $RUNTIME build --platform "$PLATFORM" --build-arg BASE="$IMAGE"
+          -t nightshift-test:latest -f tests/container/Containerfile tests
+      - name: Run jobs through containers
+        run: python -m pytest -v tests/test_containers.py
+        env:
+          NIGHTSHIFT_TEST_ENGINE: ${{ matrix.engine }}
+          NIGHTSHIFT_TEST_IMAGE: nightshift-test:latest

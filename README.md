@@ -69,8 +69,8 @@ Setup, every setting and the security notes are in [docs/usage.md](docs/usage.md
 
 ## Honest limits
 
-- It has only been tested with a stand-in for the Claude API and a hand-built container image.
-  Run `jobs/hello.yaml` first, with a key that has a spend limit.
+- CI runs real jobs through Docker and rootless Podman containers, on amd64 and arm64, but against a
+  stand-in for the Claude API. Run `jobs/hello.yaml` first, with a key that has a spend limit.
 - The agent can read its own API key inside the container. Use a dedicated key.
 - Containers share your kernel. If you run code you do not trust, use a separate machine or a VM.
 - Cost limits rely on Claude Code's own estimate and can be overshot a little.
